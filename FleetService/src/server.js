@@ -1,11 +1,13 @@
+import "dotenv/config";
+process.env.TZ = process.env.TZ || "Asia/Ho_Chi_Minh";
+
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
+import cron from "node-cron";
 import sequelize from "./config/database.js";
 import "./models/associations.js";
 import routes from "./routes/index.js";
-
-dotenv.config();
+import * as autoTrack from "./services/autoTrackService.js";
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -44,12 +46,12 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
   console.error("[FleetService Error]", err);
-  res.status(err.status || 500).json({
-    error: err.message || "Lỗi server.",
-  });
+  res.status(err.status || 500).json({ error: err.message || "Lỗi server." });
 });
 
 let server;
+let cronTen;
+let cronMove;
 
 async function start() {
   try {
@@ -61,12 +63,36 @@ async function start() {
       `[Models] Đã load ${models.length} model: ${models.join(", ")}`,
     );
 
+    try {
+      await autoTrack.recoverRunningState();
+      console.log("[AutoTrack] Đã khôi phục trạng thái.");
+    } catch (e) {
+      console.warn("[AutoTrack] Không khôi phục được:", e.message);
+    }
+
     server = app.listen(PORT, () => {
       console.log(`[FleetService] Đang chạy tại http://localhost:${PORT}`);
       console.log(
         `[FleetService] Health check: http://localhost:${PORT}/fleet/health`,
       );
     });
+
+    cronTen = cron.schedule("* * * * *", async () => {
+      try {
+        await autoTrack.runSpawnStopTick();
+      } catch (e) {
+        console.error("[cron spawn/stop]", e);
+      }
+    });
+
+    cronMove = cron.schedule("*/10 * * * * *", async () => {
+      try {
+        await autoTrack.runMoveTick();
+      } catch (e) {
+        console.error("[cron tick]", e);
+      }
+    });
+    console.log("[Cron] Auto-track đã đăng ký (mỗi phút).");
   } catch (err) {
     console.error("[DB] Không kết nối được database:", err.message);
     process.exit(1);
@@ -76,6 +102,14 @@ async function start() {
 async function shutdown(signal) {
   console.log(`\n[${signal}] Đang tắt FleetService...`);
   try {
+    if (cronTen) {
+      cronTen.stop();
+      console.log("[Cron] Đã dừng auto-track (10 giây).");
+    }
+    if (cronMove) {
+      cronMove.stop();
+      console.log("[Cron] Đã dừng auto-track (1 phút).");
+    }
     if (server) {
       await new Promise((resolve) => server.close(resolve));
       console.log("[Server] Đã đóng HTTP server.");
@@ -91,4 +125,11 @@ async function shutdown(signal) {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("unhandledRejection", (reason) => {
+  console.error("[unhandledRejection]", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[uncaughtException]", err);
+});
+
 start();

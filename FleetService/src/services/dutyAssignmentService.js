@@ -1157,3 +1157,31 @@ export async function getStats({ date, from, to, depot_id } = {}) {
     }, {}),
   };
 }
+
+export async function syncStatusByTime() {
+  const today = todayVN();
+  const nowMin = nowMinutesVN();
+
+  await DutyAssignment.update(
+    { status: "in_progress", updated_at: new Date() },
+    {
+      where: {
+        date: today,
+        status: "scheduled",
+        start_time: { [Op.lte]: nowTimeStr() },
+        end_time: { [Op.gt]: nowTimeStr() },
+      },
+    },
+  );
+
+  await DutyAssignment.update(
+    { status: "completed", updated_at: new Date() },
+    {
+      where: {
+        date: today,
+        status: "in_progress",
+        end_time: { [Op.lte]: nowTimeStr() },
+      },
+    },
+  );
+}

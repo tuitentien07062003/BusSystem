@@ -50,5 +50,6 @@ router.get("/:id/full", routeController.getFull);
 router.get("/:id", routeController.getById);
 router.put("/:id", routeController.update);
 router.patch("/:id/status", routeController.changeStatus);
+router.get("/:id/depots", routeController.getRouteDepots);
 
 export default router;

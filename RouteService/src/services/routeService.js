@@ -268,3 +268,47 @@ export async function getRouteStats() {
   ]);
   return { total, active, inactive };
 }
+
+export async function getDepotsByRouteId(routeId) {
+  const pattern = await TripPattern.findOne({
+    where: { route_id: routeId, direction_id: 0 },
+    include: [
+      {
+        model: StopTimePattern,
+        as: "stop_times",
+        include: [
+          {
+            model: Stop,
+            as: "stop",
+            attributes: ["id", "stop_name"],
+          },
+        ],
+        order: [["stop_sequence", "ASC"]],
+      },
+    ],
+  });
+
+  if (!pattern || !pattern.stop_times || pattern.stop_times.length === 0) {
+    return [];
+  }
+
+  const times = pattern.stop_times;
+
+  const firstStop = times[0].stop;
+  const lastStop = times[times.length - 1].stop;
+
+  if (!firstStop || !lastStop) return [];
+
+  return [
+    {
+      id: firstStop.id,
+      name: `${firstStop.stop_name} (Đầu tuyến)`,
+      type: "start",
+    },
+    {
+      id: lastStop.id,
+      name: `${lastStop.stop_name} (Cuối tuyến)`,
+      type: "end",
+    },
+  ];
+}

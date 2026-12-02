@@ -6,10 +6,7 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
-  RefreshCw,
   Trash2,
-  Plus,
   Pencil,
 } from "lucide-react";
 import {
@@ -23,16 +20,24 @@ import {
   useSuggestBlocks,
   useBulkCreateAssignments,
 } from "@/hooks/useAssignments";
-import { useStopsList } from "@/hooks/useStops";
 import { useRoutesList } from "@/hooks/useRoutes";
 import { getRouteColor, fmtTime } from "./assignmentConstants";
+import axios from "axios";
 
 const STEPS = [
   { id: 1, label: "Chọn ngữ cảnh" },
   { id: 2, label: "Xem trước" },
 ];
 
-function Step1({ values, onChange, onAnalyze, isAnalyzing, depots, routes }) {
+function Step1({
+  values,
+  onChange,
+  onAnalyze,
+  isAnalyzing,
+  depots,
+  routes,
+  loadingDepots,
+}) {
   const isValid =
     values.date &&
     values.route_id &&
@@ -64,7 +69,7 @@ function Step1({ values, onChange, onAnalyze, isAnalyzing, depots, routes }) {
         </label>
         <Select
           value={values.route_id ? String(values.route_id) : ""}
-          onValueChange={(v) => onChange({ route_id: v })}
+          onValueChange={(v) => onChange({ route_id: v, depot_id: "" })}
         >
           <SelectTrigger className="w-full h-11">
             <SelectValue placeholder="Chọn tuyến" />
@@ -125,14 +130,17 @@ function Step1({ values, onChange, onAnalyze, isAnalyzing, depots, routes }) {
         <Select
           value={values.depot_id ? String(values.depot_id) : ""}
           onValueChange={(v) => onChange({ depot_id: v })}
+          disabled={!values.route_id || loadingDepots}
         >
           <SelectTrigger className="w-full h-11">
-            <SelectValue placeholder="Chọn depot" />
+            <SelectValue
+              placeholder={loadingDepots ? "Đang tải depot..." : "Chọn depot"}
+            />
           </SelectTrigger>
           <SelectContent>
             {depots.map((d) => (
               <SelectItem key={d.id} value={String(d.id)}>
-                {d.stop_name || `Depot #${d.id}`}
+                {d.name}
               </SelectItem>
             ))}
           </SelectContent>
@@ -367,20 +375,10 @@ export function AssignmentWizardDialog({ open, onClose, initialDate }) {
   const suggestMut = useSuggestBlocks();
   const bulkMut = useBulkCreateAssignments();
 
-  const DEMO_DEPOT_IDS = [5909, 5920, 5929];
+  const [availableDepots, setAvailableDepots] = useState([]);
+  const [loadingDepots, setLoadingDepots] = useState(false);
 
-  const { data: depotsData } = useStopsList({
-    page: 1,
-    limit: 500,
-    stop_type: 1,
-  });
-
-  const depots = useMemo(() => {
-    const all = depotsData?.data || [];
-    return all.filter((d) => DEMO_DEPOT_IDS.includes(d.id));
-  }, [depotsData]);
-
-  const DEMO_ROUTE_IDS = [3];
+  const DEMO_ROUTE_IDS = [3, 4, 5, 6, 7];
 
   const { data: routesData } = useRoutesList({ page: 1, limit: 100 });
 
@@ -388,6 +386,27 @@ export function AssignmentWizardDialog({ open, onClose, initialDate }) {
     const all = routesData?.data || [];
     return all.filter((r) => DEMO_ROUTE_IDS.includes(r.id));
   }, [routesData]);
+
+  useEffect(() => {
+    if (!values.route_id) {
+      setAvailableDepots([]);
+      return;
+    }
+
+    setLoadingDepots(true);
+    const token = localStorage.getItem("admin_access_token");
+
+    axios
+      .get(`/fleet/assignments/depots/${values.route_id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => setAvailableDepots(res.data.data || []))
+      .catch((err) => {
+        console.error("Lỗi lấy depot:", err);
+        setAvailableDepots([]);
+      })
+      .finally(() => setLoadingDepots(false));
+  }, [values.route_id]);
 
   useEffect(() => {
     if (!open) {
@@ -400,6 +419,7 @@ export function AssignmentWizardDialog({ open, onClose, initialDate }) {
         shift_template_id: 1,
         depot_id: "",
       });
+      setAvailableDepots([]);
     }
   }, [open, initialDate]);
 
@@ -551,8 +571,9 @@ export function AssignmentWizardDialog({ open, onClose, initialDate }) {
               onChange={(patch) => setValues((v) => ({ ...v, ...patch }))}
               onAnalyze={handleAnalyze}
               isAnalyzing={suggestMut.isPending}
-              depots={depots}
+              depots={availableDepots}
               routes={routes}
+              loadingDepots={loadingDepots}
             />
           )}
           {step === 2 && (

@@ -1,4 +1,5 @@
 import * as service from "../services/dutyAssignmentService.js";
+import * as routeClient from "../utils/routeServiceClient.js";
 
 function handleError(res, err, context = "") {
   console.error(
@@ -169,5 +170,18 @@ export async function remove(req, res) {
     });
   } catch (err) {
     handleError(res, err, "remove");
+  }
+}
+
+export async function getDepotsForRoute(req, res) {
+  try {
+    const { routeId } = req.params;
+    const depots = await routeClient.fetchRouteDepots(routeId);
+    res.json({ data: depots });
+  } catch (err) {
+    console.error("[dutyAssignmentController.getDepotsForRoute]", err);
+    res
+      .status(500)
+      .json({ error: "Không lấy được danh sách depot từ RouteService." });
   }
 }

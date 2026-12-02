@@ -1,25 +1,17 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { engine } from "@/engine/simulationEngine";
-import { useSimulation } from "@/hooks/useSimulation";
-import { COLORS, BUS_STATUS_COLOR } from "@/engine/simConstants";
+import { COLORS } from "@/engine/simConstants";
 
-// ═══════════════════════════════════════════════════════════════
-// ICON
-// ═══════════════════════════════════════════════════════════════
-function makeBusIcon(dir, status, tracked) {
+function makeBusIcon(status) {
   const color =
-    status === "waiting" || status === "done"
-      ? BUS_STATUS_COLOR[status]
-      : dir === 0
-        ? COLORS.go.bus
-        : COLORS.return.bus;
-
-  const ringColor = tracked ? "#F59E0B" : "#FFFFFF";
-  const ringWidth = tracked ? 3 : 2;
+    status === "running"
+      ? COLORS.go.bus
+      : status === "finished"
+        ? "#94A3B8"
+        : COLORS.go.bus;
 
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="34" height="34" viewBox="0 0 34 34">
-    <circle cx="17" cy="17" r="15" fill="${color}" stroke="${ringColor}" stroke-width="${ringWidth}"/>
+    <circle cx="17" cy="17" r="15" fill="${color}" stroke="#FFFFFF" stroke-width="2"/>
     <text x="17" y="22" font-size="14" text-anchor="middle" fill="white" font-family="Arial">🚌</text>
   </svg>`;
   return L.divIcon({
@@ -40,26 +32,26 @@ function makeStopCircle(color, isTerminal) {
   };
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MAIN
-// ═══════════════════════════════════════════════════════════════
-export function MapView() {
+function routeColor(routeId, directionId, colorsMap) {
+  if (colorsMap && colorsMap[routeId]) return colorsMap[routeId];
+  return directionId === 0 ? COLORS.go.route : COLORS.return.route;
+}
+
+export default function MapView({
+  markers = [],
+  routeMeta = null,
+  routeColors = {},
+}) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const layersRef = useRef({
-    routes: {},
+    routes: new Map(),
     stops: [],
     busMarkers: new Map(),
   });
   const busStatusRef = useRef(new Map());
-  const trackedBlockRef = useRef(null);
+  const hasFittedRef = useRef(false);
 
-  const { routeMeta, trackedBlockId, toggleTrackBlock, selectedRouteId } =
-    useSimulation();
-
-  // ═══════════════════════════════════════════════════════════════
-  // INIT MAP
-  // ═══════════════════════════════════════════════════════════════
   useEffect(() => {
     if (mapRef.current || !containerRef.current) return;
 
@@ -70,7 +62,6 @@ export function MapView() {
 
     L.control.zoom({ position: "bottomright" }).addTo(map);
 
-    // Esri Dark Gray Canvas
     L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}",
       {
@@ -84,37 +75,59 @@ export function MapView() {
     return () => {
       map.remove();
       mapRef.current = null;
+      hasFittedRef.current = false;
     };
   }, []);
 
-  // ═══════════════════════════════════════════════════════════════
-  // VẼ ROUTE + STOPS
-  // ═══════════════════════════════════════════════════════════════
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !routeMeta) return;
+    if (!map) return;
 
-    Object.values(layersRef.current.routes).forEach((l) => map.removeLayer(l));
-    layersRef.current.stops.forEach((l) => map.removeLayer(l));
-    layersRef.current.routes = {};
-    layersRef.current.stops = [];
+    if (!routeMeta || Object.keys(routeMeta).length === 0) {
+      layersRef.current.routes.forEach((layer) => map.removeLayer(layer));
+      layersRef.current.stops.forEach((layer) => map.removeLayer(layer));
+      layersRef.current.routes.clear();
+      layersRef.current.stops = [];
+      return;
+    }
 
     const bounds = L.latLngBounds();
+    const nextKeys = new Set(Object.keys(routeMeta));
 
-    Object.values(routeMeta).forEach((meta) => {
-      const dir = meta.direction_id;
-      const route = engine.routesByDir[dir];
-      if (!route?.shape) return;
+    layersRef.current.routes.forEach((layer, key) => {
+      if (!nextKeys.has(key)) {
+        map.removeLayer(layer);
+        layersRef.current.routes.delete(key);
+      }
+    });
+    layersRef.current.stops.forEach((layer) => map.removeLayer(layer));
+    layersRef.current.stops = [];
 
-      const color = dir === 0 ? COLORS.go.route : COLORS.return.route;
+    Object.entries(routeMeta).forEach(([key, meta]) => {
+      const { direction_id, shape, stops } = meta;
+      if (!shape) return;
 
-      const layer = L.geoJSON(route.shape, {
-        style: { color, weight: 5, opacity: 0.85 },
+      const color = routeColor(meta.route_id, direction_id, routeColors);
+
+      const oldLayer = layersRef.current.routes.get(key);
+      if (oldLayer) map.removeLayer(oldLayer);
+
+      const layer = L.geoJSON(shape, {
+        style: {
+          color,
+          weight: direction_id === 0 ? 5 : 4,
+          opacity: direction_id === 0 ? 0.9 : 0.6,
+          dashArray: direction_id === 0 ? null : "10 6",
+        },
       }).addTo(map);
-      layersRef.current.routes[dir] = layer;
+      layersRef.current.routes.set(key, layer);
 
-      route.stops.forEach((s, idx) => {
-        const isTerminal = idx === 0 || idx === route.stops.length - 1;
+      if (layer.getBounds) {
+        bounds.extend(layer.getBounds());
+      }
+
+      (stops || []).forEach((s, idx) => {
+        const isTerminal = idx === 0 || idx === stops.length - 1;
         const m = L.circleMarker(
           [s.latitude, s.longitude],
           makeStopCircle(color, isTerminal),
@@ -124,121 +137,65 @@ export function MapView() {
             `<div class="bus-popup">
               <b>${s.stop_name}</b>
               <div class="sub">Trạm ${s.stop_sequence} · ${
-                dir === 0 ? "Chiều đi" : "Chiều về"
+                direction_id === 0 ? "Chiều đi" : "Chiều về"
               }</div>
             </div>`,
           );
         layersRef.current.stops.push(m);
         bounds.extend([s.latitude, s.longitude]);
       });
-
-      route.routePoints.forEach((p) => bounds.extend([p.lat, p.lng]));
     });
 
-    if (bounds.isValid()) {
+    if (bounds.isValid() && !hasFittedRef.current) {
       map.fitBounds(bounds, { padding: [40, 40], maxZoom: 15 });
+      hasFittedRef.current = true;
     }
-  }, [routeMeta, selectedRouteId]);
+  }, [routeMeta, routeColors]);
 
-  // ═══════════════════════════════════════════════════════════════
-  // BUS MARKERS — mỗi block = 1 bus
-  // ═══════════════════════════════════════════════════════════════
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    layersRef.current.busMarkers.forEach((m) => map.removeLayer(m));
-    layersRef.current.busMarkers.clear();
-    busStatusRef.current.clear();
+    const nextIds = new Set(markers.map((m) => m.id));
 
-    if (engine.blocks.length === 0) return;
+    layersRef.current.busMarkers.forEach((marker, id) => {
+      if (!nextIds.has(id)) {
+        map.removeLayer(marker);
+        layersRef.current.busMarkers.delete(id);
+        busStatusRef.current.delete(id);
+      }
+    });
 
-    for (const block of engine.blocks) {
-      const marker = L.marker(block.latlng, {
-        icon: makeBusIcon(block.direction_id, block.status, false),
-        zIndexOffset: 500 + block.id,
-      })
-        .addTo(map)
-        .bindPopup(
-          `<div class="bus-popup">
-            <b>${block.vehicle_code}</b>
-            <div class="sub">${block.driver_code} · ${block.driver_name}</div>
-            <div class="sub">${block.license_plate}</div>
-          </div>`,
-        )
-        .on("click", () => toggleTrackBlock(block.id));
+    for (const m of markers) {
+      const latlng = [m.latitude, m.longitude];
+      let marker = layersRef.current.busMarkers.get(m.id);
 
-      layersRef.current.busMarkers.set(block.id, marker);
-      busStatusRef.current.set(block.id, block.status);
-    }
-
-    const unsub = engine.onTick(() => {
-      for (const block of engine.blocks) {
-        const marker = layersRef.current.busMarkers.get(block.id);
-        if (!marker) continue;
-
-        marker.setLatLng(block.latlng);
-
-        const prevStatus = busStatusRef.current.get(block.id);
-        if (prevStatus !== block.status) {
-          const isTracked = trackedBlockRef.current === block.id;
-          marker.setIcon(
-            makeBusIcon(block.direction_id, block.status, isTracked),
+      if (!marker) {
+        marker = L.marker(latlng, {
+          icon: makeBusIcon(m.status),
+          zIndexOffset: 500 + m.id,
+        })
+          .addTo(map)
+          .bindPopup(
+            `<div class="bus-popup">
+              <b>${m.route_short_name || m.route_code || `Tuyến ${m.route_id}`}</b>
+              <div class="sub">${m.vehicle_code || ""}</div>
+              <div class="sub">${m.license_plate || ""}</div>
+            </div>`,
           );
-          busStatusRef.current.set(block.id, block.status);
+        layersRef.current.busMarkers.set(m.id, marker);
+        busStatusRef.current.set(m.id, m.status);
+      } else {
+        marker.setLatLng(latlng);
+
+        const prevStatus = busStatusRef.current.get(m.id);
+        if (prevStatus !== m.status) {
+          marker.setIcon(makeBusIcon(m.status));
+          busStatusRef.current.set(m.id, m.status);
         }
       }
-    });
-
-    return () => {
-      unsub();
-      layersRef.current.busMarkers.forEach((m) => map.removeLayer(m));
-      layersRef.current.busMarkers.clear();
-      busStatusRef.current.clear();
-    };
-  }, [routeMeta, selectedRouteId, toggleTrackBlock]);
-
-  // ═══════════════════════════════════════════════════════════════
-  // TRACK BLOCK
-  // ═══════════════════════════════════════════════════════════════
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    if (trackedBlockRef.current) {
-      const oldBlock = engine.blocks.find(
-        (b) => b.id === trackedBlockRef.current,
-      );
-      const oldMarker = layersRef.current.busMarkers.get(
-        trackedBlockRef.current,
-      );
-      if (oldBlock && oldMarker) {
-        oldMarker.setIcon(
-          makeBusIcon(oldBlock.direction_id, oldBlock.status, false),
-        );
-      }
     }
-
-    trackedBlockRef.current = trackedBlockId;
-
-    if (!trackedBlockId) return;
-
-    const block = engine.blocks.find((b) => b.id === trackedBlockId);
-    const marker = layersRef.current.busMarkers.get(trackedBlockId);
-    if (block && marker) {
-      marker.setIcon(makeBusIcon(block.direction_id, block.status, true));
-      map.panTo(block.latlng, { animate: true, duration: 0.5 });
-    }
-
-    const unsub = engine.onTick(() => {
-      const b = engine.blocks.find((x) => x.id === trackedBlockId);
-      if (b) {
-        map.panTo(b.latlng, { animate: true, duration: 0.3 });
-      }
-    });
-
-    return unsub;
-  }, [trackedBlockId]);
+  }, [markers]);
 
   return (
     <div

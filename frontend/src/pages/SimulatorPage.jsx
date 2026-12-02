@@ -1,121 +1,263 @@
-import { useEffect, useMemo } from "react";
-import { toast } from "sonner";
-import { Sidebar } from "@/components/Sidebar/Sidebar";
-import { MapView } from "@/components/MapView";
-import { useSimulation } from "@/hooks/useSimulation";
-import { useRoutesList } from "@/hooks/useRoutes";
-import {
-  useFullRouteForSim,
-  useRouteTrips,
-  useSimAssignments,
-} from "@/hooks/useSimulationData";
+import { useEffect, useMemo, useRef, useState } from "react";
+import MapView from "../components/MapView";
+import Sidebar from "../components/Sidebar/Sidebar";
+import { fetchLiveVehicles } from "../api/liveTrackingApi";
+import { fetchRoutes, fetchFullRoute } from "../api/routesApi";
+import { fetchVehicles } from "../api/vehiclesApi";
 
-function todayStr() {
-  const d = new Date();
-  const p = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+const POLL_INTERVAL_MS = 10000;
+
+const ROUTE_COLORS = [
+  "#2563EB",
+  "#DC2626",
+  "#16A34A",
+  "#D97706",
+  "#7C3AED",
+  "#0891B2",
+  "#DB2777",
+  "#65A30D",
+  "#0D9488",
+  "#B45309",
+  "#4338CA",
+  "#BE123C",
+  "#059669",
+  "#7C2D12",
+  "#6D28D9",
+  "#0F766E",
+];
+
+function pickRouteShortName(r) {
+  return (
+    r?.route_short_name || r?.route_code || r?.code || r?.short_name || null
+  );
+}
+function pickRouteLongName(r) {
+  return r?.route_long_name || r?.route_name || r?.name || r?.long_name || null;
 }
 
 export function SimulatorPage() {
-  const {
-    selectedRouteId,
-    setSelectedRouteId,
-    setRoutesList,
-    loadSimData,
-    reset,
-  } = useSimulation();
+  const [liveVehicles, setLiveVehicles] = useState([]);
+  const [routes, setRoutes] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [routeMeta, setRouteMeta] = useState({});
+  const [selectedRouteIds, setSelectedRouteIds] = useState([]);
+  const [currentDir, setCurrentDir] = useState("go");
+  const targetDir = currentDir === "go" ? 0 : 1;
 
-  const today = todayStr();
+  const didAutoSelect = useRef(false);
 
-  // Routes list
-  const { data: routesData, isLoading: loadingRoutes } = useRoutesList({
-    page: 1,
-    limit: 100,
-  });
+  const toggleRoute = (id) => {
+    setSelectedRouteIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    );
+  };
+  const selectAll = () => setSelectedRouteIds(routes.map((r) => r.id));
+  const clearAll = () => setSelectedRouteIds([]);
 
   useEffect(() => {
-    if (routesData?.data) {
-      setRoutesList(routesData.data);
-      if (!selectedRouteId && routesData.data.length > 0) {
-        setSelectedRouteId(String(routesData.data[0].id));
+    let cancelled = false;
+    async function tick() {
+      try {
+        const data = await fetchLiveVehicles();
+        if (!cancelled) {
+          setLiveVehicles(Array.isArray(data) ? data : []);
+          setLastUpdated(new Date());
+          setError(null);
+        }
+      } catch (e) {
+        if (!cancelled) {
+          console.error("[SimulatorPage] fetchLiveVehicles:", e);
+          setError("Không tải được vị trí xe. Sẽ thử lại sau 10s.");
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     }
-  }, [routesData, setRoutesList, selectedRouteId, setSelectedRouteId]);
+    tick();
+    const id = setInterval(tick, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, []);
 
-  // Route detail (shape + stops)
-  const {
-    data: fullRoute,
-    isLoading: loadingFull,
-    isError: errorFull,
-    error: fullError,
-  } = useFullRouteForSim(selectedRouteId);
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [r, v] = await Promise.all([fetchRoutes(), fetchVehicles()]);
+        if (!cancelled) {
+          setRoutes(Array.isArray(r) ? r : (r?.data ?? []));
+          setVehicles(Array.isArray(v) ? v : (v?.data ?? []));
+        }
+      } catch (e) {
+        console.error("[SimulatorPage] load lookups:", e);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  // Trips
-  const { data: tripsData, isLoading: loadingTrips } = useRouteTrips(
-    selectedRouteId,
-    500,
+  useEffect(() => {
+    if (
+      !didAutoSelect.current &&
+      routes.length > 0 &&
+      selectedRouteIds.length === 0
+    ) {
+      setSelectedRouteIds([routes[0].id]);
+      didAutoSelect.current = true;
+    }
+  }, [routes, selectedRouteIds.length]);
+
+  const selectedKey = useMemo(
+    () =>
+      [...selectedRouteIds]
+        .filter(Boolean)
+        .sort((a, b) => a - b)
+        .join(","),
+    [selectedRouteIds],
   );
 
-  // Assignments
-  const { data: assignmentsData, isLoading: loadingAssignments } =
-    useSimAssignments({
-      date: today,
-      route_id: selectedRouteId,
-    });
-
-  // Load into engine
   useEffect(() => {
-    if (!fullRoute?.patterns || !tripsData?.data) return;
-
-    const patterns = fullRoute.patterns.filter(
-      (p) => p.shape?.coordinates?.length > 0 && p.stops?.length > 0,
-    );
-
-    if (patterns.length === 0) {
-      toast.error("Tuyến chưa có lộ trình đầy đủ");
+    if (!selectedKey) {
+      setRouteMeta({});
       return;
     }
+    const ids = selectedKey.split(",").map(Number).filter(Boolean);
+    let cancelled = false;
 
-    const assignments = assignmentsData?.data || [];
+    (async () => {
+      try {
+        const results = await Promise.all(
+          ids.map((id) => fetchFullRoute(id).catch(() => null)),
+        );
+        if (cancelled) return;
 
-    if (assignments.length === 0) {
-      toast.warning(`Chưa có phân công nào cho tuyến hôm nay (${today})`, {
-        description:
-          "Vào /admin/assignments để tạo phân công trước khi mô phỏng.",
-        duration: 5000,
-      });
-    }
+        const meta = {};
+        results.forEach((result) => {
+          if (!result?.route?.id) return;
+          const shortName = pickRouteShortName(result.route);
+          const longName = pickRouteLongName(result.route);
+          (result.patterns || []).forEach((pattern) => {
+            meta[`${result.route.id}:${pattern.direction_id}`] = {
+              route_id: result.route.id,
+              route_code: shortName,
+              route_name: longName,
+              direction_id: pattern.direction_id,
+              shape: pattern.shape,
+              stops: pattern.stops || [],
+            };
+          });
+        });
+        setRouteMeta(meta);
+      } catch (e) {
+        console.error("[SimulatorPage] load route shape:", e);
+      }
+    })();
 
-    loadSimData(patterns, tripsData.data, assignments);
-  }, [fullRoute, tripsData, assignmentsData, loadSimData]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedKey]);
 
-  useEffect(() => {
-    reset();
-  }, [selectedRouteId, reset]);
+  const visibleRouteMeta = useMemo(() => {
+    if (!routeMeta) return null;
+    return Object.fromEntries(
+      Object.entries(routeMeta).filter(([, m]) => m.direction_id === targetDir),
+    );
+  }, [routeMeta, targetDir]);
 
-  useEffect(() => {
-    if (errorFull) {
-      toast.error("Không tải được tuyến", {
-        description: fullError?.response?.data?.error || fullError?.message,
-      });
-    }
-  }, [errorFull, fullError]);
+  const routeMap = useMemo(() => {
+    const m = new Map();
+    for (const r of routes) m.set(r.id, r);
+    return m;
+  }, [routes]);
 
-  const isLoading =
-    loadingRoutes || loadingFull || loadingTrips || loadingAssignments;
+  const vehicleMap = useMemo(() => {
+    const m = new Map();
+    for (const v of vehicles) m.set(v.id, v);
+    return m;
+  }, [vehicles]);
+
+  const routeColors = useMemo(() => {
+    const ids = [...selectedRouteIds].sort((a, b) => a - b);
+    const m = {};
+    ids.forEach((id, idx) => {
+      m[id] = ROUTE_COLORS[idx % ROUTE_COLORS.length];
+    });
+    return m;
+  }, [selectedRouteIds]);
+
+  const markers = useMemo(() => {
+    return liveVehicles.map((lv) => {
+      const route = routeMap.get(lv.route_id);
+      const vehicle = vehicleMap.get(lv.vehicle_id);
+      return {
+        ...lv,
+        route_short_name:
+          lv.route_short_name || pickRouteShortName(route) || null,
+        route_name:
+          lv.route_long_name ||
+          pickRouteLongName(route) ||
+          `Tuyến ${lv.route_id}`,
+        route_color: routeColors[lv.route_id] || "#2563EB",
+        vehicle_code: vehicle?.vehicle_code || `XE ${lv.vehicle_id ?? "?"}`,
+        license_plate: vehicle?.license_plate || null,
+      };
+    });
+  }, [liveVehicles, routeMap, vehicleMap, routeColors]);
+
+  const visibleMarkers = useMemo(() => {
+    return markers.filter((m) => {
+      if (!selectedRouteIds.includes(m.route_id)) return false;
+      if (m.direction_id !== undefined) {
+        return m.direction_id === targetDir;
+      }
+      return true;
+    });
+  }, [markers, selectedRouteIds, targetDir]);
 
   return (
-    <div className="flex w-screen h-screen overflow-hidden">
-      <Sidebar isLoading={isLoading} />
-      <div className="flex-1 relative">
-        {isLoading && (
-          <div className="absolute inset-0 z-[500] bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center">
-            <div className="animate-spin rounded-full h-10 w-10 border-4 border-[#169BA2] border-t-transparent mb-3" />
-            <p className="text-sm text-white">Đang tải dữ liệu mô phỏng...</p>
+    <div className="flex h-screen w-full overflow-hidden bg-slate-50">
+      <Sidebar
+        liveVehicles={visibleMarkers}
+        loading={loading}
+        lastUpdated={lastUpdated}
+        routes={routes}
+        selectedRouteIds={selectedRouteIds}
+        onToggleRoute={toggleRoute}
+        onSelectAll={selectAll}
+        onClearAll={clearAll}
+        currentDir={currentDir}
+        onSetCurrentDir={setCurrentDir}
+      />
+
+      <main className="relative flex-1">
+        {error && (
+          <div className="absolute left-4 top-4 z-10 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700 shadow">
+            {error}
           </div>
         )}
-        <MapView />
-      </div>
+
+        <MapView
+          markers={visibleMarkers}
+          routeMeta={routeMeta}
+          routeColors={routeColors}
+        />
+
+        <div className="absolute bottom-4 right-4 z-10 rounded-md bg-white/90 px-3 py-2 text-xs text-slate-600 shadow">
+          {lastUpdated
+            ? `Cập nhật: ${lastUpdated.toLocaleTimeString("vi-VN")}`
+            : "Đang tải..."}
+          {" · "}
+          {visibleMarkers.length} xe · {selectedRouteIds.length} tuyến ·{" "}
+          {currentDir === "go" ? "LƯỢT ĐI" : "LƯỢT VỀ"}
+        </div>
+      </main>
     </div>
   );
 }

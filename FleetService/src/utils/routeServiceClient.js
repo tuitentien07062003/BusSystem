@@ -1,3 +1,5 @@
+import axios from "axios";
+
 const ROUTE_SERVICE_URL =
   process.env.ROUTE_SERVICE_URL || "http://localhost:3000/tbus";
 
@@ -139,4 +141,42 @@ export async function fetchTripsByRouteAndDate(routeId, date) {
 
   cacheSet(key, result);
   return result;
+}
+
+export async function fetchRouteDepots(routeId) {
+  const key = `depots:${routeId}`;
+  const cached = cacheGet(key);
+  if (cached) return cached;
+
+  const url = `${ROUTE_SERVICE_URL}/routes/${routeId}/depots`;
+  const data = await fetchJson(url);
+
+  const result = data.data || data;
+  cacheSet(key, result);
+  return result;
+}
+
+export async function spawnLiveVehicle(payload) {
+  const { data } = await axios.post(
+    `${ROUTE_SERVICE_URL}/live/spawn`,
+    payload,
+    { headers: { "Content-Type": "application/json" } },
+  );
+  return data?.data ?? null;
+}
+
+export async function tickLiveVehicles() {
+  await axios.post(
+    `${ROUTE_SERVICE_URL}/live/tick`,
+    {},
+    { headers: { "Content-Type": "application/json" } },
+  );
+}
+
+export async function stopLiveVehicle(id) {
+  await axios.post(
+    `${ROUTE_SERVICE_URL}/live/${id}/stop`,
+    {},
+    { headers: { "Content-Type": "application/json" } },
+  );
 }
