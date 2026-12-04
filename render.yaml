@@ -1,0 +1,92 @@
+services:
+  # ═══════════ RouteService ═══════════
+  - type: web
+    name: route-service
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./deploy/docker/Dockerfile.route
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+
+  # ═══════════ FleetService ═══════════
+  - type: web
+    name: fleet-service
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./deploy/docker/Dockerfile.fleet
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3001
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: ROUTE_SERVICE_URL
+        value: https://route-service.onrender.com
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
+
+  # ═══════════ PassengerService ═══════════
+  - type: web
+    name: passenger-service
+    runtime: docker
+    region: singapore
+    plan: free
+    dockerfilePath: ./deploy/docker/Dockerfile.passenger
+    dockerContext: .
+    healthCheckPath: /
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3002
+      - key: PGHOST
+        sync: false
+      - key: PGPORT
+        sync: false
+      - key: PGDATABASE
+        sync: false
+      - key: PGUSER
+        sync: false
+      - key: PGPASSWORD
+        sync: false
+      - key: ROUTE_SERVICE_URL
+        value: https://route-service.onrender.com
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: TZ
+        value: Asia/Ho_Chi_Minh
