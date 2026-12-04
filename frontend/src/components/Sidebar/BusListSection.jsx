@@ -32,9 +32,6 @@ export default function BusListSection({
               >
                 {first.route_short_name || `#${routeId}`}
               </span>
-              <span className="text-xs text-slate-600 truncate">
-                {first.route_name}
-              </span>
               <span className="text-xs text-slate-400 ml-auto">
                 {list.length} xe
               </span>

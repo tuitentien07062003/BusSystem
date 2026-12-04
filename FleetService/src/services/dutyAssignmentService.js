@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import DutyAssignment from "../models/dutyAssignmentModel.js";
 import Employee from "../models/employeeModel.js";
 import Vehicle from "../models/vehicleModel.js";

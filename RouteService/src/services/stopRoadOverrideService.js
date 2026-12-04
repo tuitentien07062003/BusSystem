@@ -1,5 +1,5 @@
 import { QueryTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 /**
  * Lấy danh sách roads gần 1 stop — để admin chọn override

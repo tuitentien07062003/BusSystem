@@ -1,5 +1,5 @@
 import { Op, fn, col } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import StopTimePattern from "../models/stopTimePatternModel.js";
 import TripPattern from "../models/tripPatternModel.js";
 import Stop from "../models/stopModel.js";
@@ -110,7 +110,7 @@ export async function getStopsByPattern(tripPatternId) {
             longitude: parseFloat(o.longitude),
           },
         ];
-      })
+      }),
     );
   }
 
@@ -172,7 +172,10 @@ function validateStopTime(payload, { requireAll = false } = {}) {
       errors.push("departure_offset_seconds phải là số nguyên >= 0.");
     }
   }
-  if (payload.arrival_offset_seconds !== undefined && payload.departure_offset_seconds !== undefined) {
+  if (
+    payload.arrival_offset_seconds !== undefined &&
+    payload.departure_offset_seconds !== undefined
+  ) {
     const arr = parseInt(payload.arrival_offset_seconds);
     const dep = parseInt(payload.departure_offset_seconds);
     if (dep < arr) {
@@ -228,7 +231,8 @@ export async function updateStopTime(id, payload = {}) {
   }
 
   const updates = {};
-  if (payload.stop_id !== undefined) updates.stop_id = parseInt(payload.stop_id);
+  if (payload.stop_id !== undefined)
+    updates.stop_id = parseInt(payload.stop_id);
   if (payload.stop_sequence !== undefined) {
     const seq = parseInt(payload.stop_sequence);
     if (seq !== Number(st.stop_sequence)) {
@@ -247,7 +251,9 @@ export async function updateStopTime(id, payload = {}) {
     updates.arrival_offset_seconds = parseInt(payload.arrival_offset_seconds);
   }
   if (payload.departure_offset_seconds !== undefined) {
-    updates.departure_offset_seconds = parseInt(payload.departure_offset_seconds);
+    updates.departure_offset_seconds = parseInt(
+      payload.departure_offset_seconds,
+    );
   }
 
   if (Object.keys(updates).length === 0) {
@@ -312,7 +318,9 @@ export async function bulkReplaceStopTimes(tripPatternId, stops = []) {
       throw e;
     }
     if (!Number.isInteger(dep) || dep < arr) {
-      const e = new Error(`stops[${i}] departure_offset_seconds phải >= arrival.`);
+      const e = new Error(
+        `stops[${i}] departure_offset_seconds phải >= arrival.`,
+      );
       e.status = 400;
       throw e;
     }

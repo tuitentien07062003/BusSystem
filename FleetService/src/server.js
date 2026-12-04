@@ -4,7 +4,7 @@ process.env.TZ = process.env.TZ || "Asia/Ho_Chi_Minh";
 import express from "express";
 import cors from "cors";
 import cron from "node-cron";
-import sequelize from "./config/database.js";
+import { connectDB, sequelize } from "./config/database.js";
 import "./models/associations.js";
 import routes from "./routes/index.js";
 import * as autoTrack from "./services/autoTrackService.js";
@@ -55,14 +55,15 @@ let cronMove;
 
 async function start() {
   try {
-    await sequelize.authenticate();
-    console.log("[DB] Kết nối PostgreSQL thành công (fleet_db).");
+    // 1. Kết nối DB trước (nhớ để connectDB() ném lỗi khi kết nối thất bại)
+    await connectDB();
 
     const models = Object.keys(sequelize.models);
     console.log(
       `[Models] Đã load ${models.length} model: ${models.join(", ")}`,
     );
 
+    // 2. Khôi phục trạng thái sau khi đã có kết nối DB hợp lệ
     try {
       await autoTrack.recoverRunningState();
       console.log("[AutoTrack] Đã khôi phục trạng thái.");
@@ -70,13 +71,7 @@ async function start() {
       console.warn("[AutoTrack] Không khôi phục được:", e.message);
     }
 
-    server = app.listen(PORT, () => {
-      console.log(`[FleetService] Đang chạy tại http://localhost:${PORT}`);
-      console.log(
-        `[FleetService] Health check: http://localhost:${PORT}/fleet/health`,
-      );
-    });
-
+    // 3. Đăng ký cron sau khi DB và trạng thái đã sẵn sàng
     cronTen = cron.schedule("* * * * *", async () => {
       try {
         await autoTrack.runSpawnStopTick();
@@ -92,9 +87,16 @@ async function start() {
         console.error("[cron tick]", e);
       }
     });
-    console.log("[Cron] Auto-track đã đăng ký (mỗi phút).");
+    console.log(
+      "[Cron] Auto-track đã đăng ký (spawn/stop 1 phút, move 10 giây).",
+    );
+
+    // 4. Cuối cùng mới mở port nhận request bên ngoài
+    server = app.listen(PORT, () => {
+      console.log(`Server đang chạy trên cổng ${PORT}`);
+    });
   } catch (err) {
-    console.error("[DB] Không kết nối được database:", err.message);
+    console.error("[Startup] Lỗi khởi động FleetService:", err.message);
     process.exit(1);
   }
 }
@@ -104,14 +106,16 @@ async function shutdown(signal) {
   try {
     if (cronTen) {
       cronTen.stop();
-      console.log("[Cron] Đã dừng auto-track (10 giây).");
+      console.log("[Cron] Đã dừng auto-track (spawn/stop).");
     }
     if (cronMove) {
       cronMove.stop();
-      console.log("[Cron] Đã dừng auto-track (1 phút).");
+      console.log("[Cron] Đã dừng auto-track (move).");
     }
     if (server) {
-      await new Promise((resolve) => server.close(resolve));
+      await new Promise((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve())),
+      );
       console.log("[Server] Đã đóng HTTP server.");
     }
     await sequelize.close();

@@ -1,5 +1,5 @@
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const StopTimePattern = sequelize.define(
   "StopTimePattern",
@@ -11,7 +11,7 @@ const StopTimePattern = sequelize.define(
     arrival_offset_seconds: { type: DataTypes.INTEGER, allowNull: false },
     departure_offset_seconds: { type: DataTypes.INTEGER, allowNull: false },
   },
-  { tableName: "stop_time_patterns", timestamps: false }
+  { tableName: "stop_time_patterns", timestamps: false },
 );
 
 export default StopTimePattern;

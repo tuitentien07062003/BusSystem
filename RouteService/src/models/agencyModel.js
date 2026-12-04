@@ -1,7 +1,7 @@
 // src/models/agencyModel.js
 // Định nghĩa model Agency — ánh xạ bảng `agencies`
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const Agency = sequelize.define(
   "Agency",
@@ -51,7 +51,7 @@ const Agency = sequelize.define(
       { fields: ["agency_name"] },
       { fields: ["is_active"] },
     ],
-  }
+  },
 );
 
 export default Agency;

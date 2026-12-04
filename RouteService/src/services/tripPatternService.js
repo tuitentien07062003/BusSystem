@@ -1,5 +1,5 @@
 import { Op, fn, col } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import TripPattern from "../models/tripPatternModel.js";
 import Route from "../models/routeModel.js";
 import Shape from "../models/shapeModel.js";
@@ -25,7 +25,11 @@ export async function getAllPatterns({
 
   const where = {};
   if (route_id) where.route_id = parseInt(route_id);
-  if (direction_id !== undefined && direction_id !== null && direction_id !== "") {
+  if (
+    direction_id !== undefined &&
+    direction_id !== null &&
+    direction_id !== ""
+  ) {
     where.direction_id = parseInt(direction_id);
   }
   if (keyword && keyword.trim()) {
@@ -109,7 +113,9 @@ export async function getPatternDetail(id) {
   });
 
   // Stop count
-  const stopCount = await StopTimePattern.count({ where: { trip_pattern_id: id } });
+  const stopCount = await StopTimePattern.count({
+    where: { trip_pattern_id: id },
+  });
 
   return {
     ...toPlain(pattern),
@@ -122,7 +128,8 @@ export async function getPatternDetail(id) {
 
 // ─── Tạo pattern ───
 export async function createPattern(payload = {}) {
-  const { pattern_code, route_id, shape_id, trip_headsign, direction_id } = payload;
+  const { pattern_code, route_id, shape_id, trip_headsign, direction_id } =
+    payload;
 
   if (!pattern_code) {
     const e = new Error("pattern_code là bắt buộc.");
@@ -253,7 +260,10 @@ export async function getPatternStats() {
 export async function getPatternsByRoute(routeId) {
   const rows = await TripPattern.findAll({
     where: { route_id: routeId },
-    order: [["direction_id", "ASC"], ["id", "ASC"]],
+    order: [
+      ["direction_id", "ASC"],
+      ["id", "ASC"],
+    ],
   });
   return rows.map(toPlain);
 }

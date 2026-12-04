@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import HeadwayConfig from "../models/headwayConfigModel.js";
 import Route from "../models/routeModel.js";
 import RouteOperation from "../models/routeOperationModel.js";

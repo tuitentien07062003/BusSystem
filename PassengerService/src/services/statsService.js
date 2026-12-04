@@ -1,5 +1,5 @@
 import { fn, col } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import { User, Ticket, TripFeedback } from "../models/index.js";
 
 export async function getOverview() {

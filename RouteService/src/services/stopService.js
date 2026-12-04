@@ -1,6 +1,6 @@
 // src/services/stopService.js
 import { Op, fn, col } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import Stop from "../models/stopModel.js";
 
 // ─── Helper: chuyển đổi instance → object phẳng ───
@@ -38,7 +38,7 @@ function buildSearchWhere(keyword, mode = "unaccent") {
     return [
       sequelize.where(
         sequelize.fn("immutable_unaccent", sequelize.col("stop_name")),
-        { [Op.iLike]: sequelize.fn("immutable_unaccent", `%${kw}%`) }
+        { [Op.iLike]: sequelize.fn("immutable_unaccent", `%${kw}%`) },
       ),
     ];
   }
@@ -55,7 +55,7 @@ async function checkUnaccent() {
   } catch {
     _unaccentAvailable = false;
     console.warn(
-      "[stops] immutable_unaccent chưa có — cần chạy migrations/001_extensions.sql. Fallback sang ILIKE."
+      "[stops] immutable_unaccent chưa có — cần chạy migrations/001_extensions.sql. Fallback sang ILIKE.",
     );
   }
   return _unaccentAvailable;
@@ -64,7 +64,12 @@ async function checkUnaccent() {
 // ═══════════════════════════════════════════════════════════════
 // GET ALL — phân trang
 // ═══════════════════════════════════════════════════════════════
-export async function getAllStops({ page = 1, limit = 20, is_active, stop_type } = {}) {
+export async function getAllStops({
+  page = 1,
+  limit = 20,
+  is_active,
+  stop_type,
+} = {}) {
   page = Math.max(1, parseInt(page) || 1);
   limit = Math.min(Math.max(1, parseInt(limit) || 20), 200);
   const offset = (page - 1) * limit;
@@ -100,7 +105,10 @@ export async function getAllStops({ page = 1, limit = 20, is_active, stop_type }
 // ═══════════════════════════════════════════════════════════════
 // SEARCH — ưu tiên unaccent, fallback iLike
 // ═══════════════════════════════════════════════════════════════
-export async function searchStopsByName(keyword, { page = 1, limit = 20, is_active, stop_type } = {}) {
+export async function searchStopsByName(
+  keyword,
+  { page = 1, limit = 20, is_active, stop_type } = {},
+) {
   if (!keyword || !keyword.trim()) {
     const err = new Error("Từ khóa tìm kiếm không được để trống.");
     err.status = 400;
@@ -120,7 +128,7 @@ export async function searchStopsByName(keyword, { page = 1, limit = 20, is_acti
 
   const searchClauses = buildSearchWhere(
     keyword,
-    hasUnaccent ? "unaccent" : "ilike"
+    hasUnaccent ? "unaccent" : "ilike",
   );
   if (searchClauses) where[Op.and] = searchClauses;
 
@@ -179,8 +187,10 @@ export async function updateStop(id, payload = {}) {
   }
 
   const updates = {};
-  if (payload.stop_id !== undefined) updates.stop_id = String(payload.stop_id).trim();
-  if (payload.stop_name !== undefined) updates.stop_name = String(payload.stop_name).trim();
+  if (payload.stop_id !== undefined)
+    updates.stop_id = String(payload.stop_id).trim();
+  if (payload.stop_name !== undefined)
+    updates.stop_name = String(payload.stop_name).trim();
   if (payload.stop_type !== undefined) updates.stop_type = payload.stop_type;
   if (payload.is_active !== undefined) updates.is_active = !!payload.is_active;
 
@@ -195,7 +205,7 @@ export async function updateStop(id, payload = {}) {
     updates.geom = sequelize.fn(
       "ST_SetSRID",
       sequelize.fn("ST_MakePoint", lng, lat),
-      4326
+      4326,
     );
   }
 

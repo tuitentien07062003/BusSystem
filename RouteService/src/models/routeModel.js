@@ -1,5 +1,5 @@
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const Route = sequelize.define(
   "Route",
@@ -14,7 +14,7 @@ const Route = sequelize.define(
     created_at: { type: DataTypes.DATE, allowNull: true },
     updated_at: { type: DataTypes.DATE, allowNull: true },
   },
-  { tableName: "routes", timestamps: false }
+  { tableName: "routes", timestamps: false },
 );
 
 export default Route;

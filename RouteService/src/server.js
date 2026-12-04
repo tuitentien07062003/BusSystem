@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import sequelize from "./config/database.js";
+import { connectDB } from "./config/database.js";
 import "./models/associations.js";
 import routes from "./routes/index.js";
 
@@ -32,12 +32,10 @@ const PORT = process.env.PORT || 3000;
 
 async function start() {
   try {
-    await sequelize.authenticate();
-    console.log("[DB] Kết nối PostgreSQL thành công.");
-
-    app.listen(PORT, () => {
-      console.log(`[Server] Đang chạy tại http://localhost:${PORT}`);
-    });
+    await connectDB();
+      app.listen(PORT, () => {
+        console.log(`Server đang chạy trên cổng ${PORT}`);
+      });
   } catch (err) {
     console.error("[DB] Không kết nối được database:", err.message);
     process.exit(1);

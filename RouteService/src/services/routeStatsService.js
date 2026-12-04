@@ -1,5 +1,5 @@
 import { Op, QueryTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import RouteStatsCache from "../models/routeStatsCacheModel.js";
 import Route from "../models/routeModel.js";
 import TripPattern from "../models/tripPatternModel.js";

@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import ShiftSwap from "../models/shiftSwapModel.js";
 import DutyAssignment from "../models/dutyAssignmentModel.js";
 import Roster from "../models/rosterModel.js";

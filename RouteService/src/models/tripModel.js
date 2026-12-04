@@ -1,5 +1,5 @@
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const Trip = sequelize.define(
   "Trip",
@@ -13,7 +13,7 @@ const Trip = sequelize.define(
     created_at: { type: DataTypes.DATE, allowNull: true },
     updated_at: { type: DataTypes.DATE, allowNull: true },
   },
-  { tableName: "trips", timestamps: false }
+  { tableName: "trips", timestamps: false },
 );
 
 export default Trip;

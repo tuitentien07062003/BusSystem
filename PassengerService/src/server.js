@@ -1,7 +1,7 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
-import sequelize from "./config/database.js";
+import { connectDB } from "./config/database.js";
 import "./models/index.js";
 import routes from "./routes/index.js";
 
@@ -31,15 +31,12 @@ const PORT = process.env.PORT || 3002;
 
 async function start() {
   try {
-    await sequelize.authenticate();
-    console.log("[DB] Kết nối passenger_db thành công.");
-    const models = Object.keys(sequelize.models);
-    console.log(`[Models] ${models.length} models: ${models.join(", ")}`);
-    app.listen(PORT, () => {
-      console.log(`[PassengerService] http://localhost:${PORT}`);
-    });
+    await connectDB();
+      app.listen(PORT, () => {
+        console.log(`Server đang chạy trên cổng ${PORT}`);
+      });
   } catch (err) {
-    console.error("[DB] Lỗi:", err.message);
+    console.error("[DB] Không kết nối được database:", err.message);
     process.exit(1);
   }
 }

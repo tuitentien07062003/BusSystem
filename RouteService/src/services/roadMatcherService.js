@@ -1,5 +1,5 @@
 import { QueryTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import { haversine } from "../utils/geoUtils.js";
 import { getOverridesForStops } from "./stopRoadOverrideService.js";
 
@@ -14,7 +14,9 @@ async function checkTableExists() {
     _tableExists = true;
   } catch (err) {
     _tableExists = false;
-    console.warn("[roadMatcher] Bảng road_network chưa tồn tại. Bỏ qua matching.");
+    console.warn(
+      "[roadMatcher] Bảng road_network chưa tồn tại. Bỏ qua matching.",
+    );
   }
   return _tableExists;
 }
@@ -23,7 +25,8 @@ function cacheKey(lat, lng) {
   return `${Number(lat).toFixed(6)},${Number(lng).toFixed(6)}`;
 }
 
-const HIGHWAY_FILTER = "'primary','secondary','tertiary','trunk','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link'";
+const HIGHWAY_FILTER =
+  "'primary','secondary','tertiary','trunk','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link'";
 
 // ⭐ Priority ranking — số NHỎ = ưu tiên cao
 const HIGHWAY_RANK_SQL = `
@@ -47,7 +50,8 @@ const HIGHWAY_RANK_SQL = `
 // ═══════════════════════════════════════════════════════════════
 async function findBestRoad(lat, lng, maxDistM = 100, extendedM = 300) {
   // Lần 1: tìm trong bán kính gốc, sort theo rank rồi distance
-  let rows = await sequelize.query(`
+  let rows = await sequelize.query(
+    `
     SELECT
       rn.id AS road_id,
       ST_Y(ST_ClosestPoint(rn.geom, pt.geom)) AS matched_latitude,
@@ -64,10 +68,12 @@ async function findBestRoad(lat, lng, maxDistM = 100, extendedM = 300) {
     ORDER BY ${HIGHWAY_RANK_SQL} ASC,
              ST_Distance(rn.geom::geography, pt.geom::geography) ASC
     LIMIT 1
-  `, {
-    replacements: { lat: Number(lat), lng: Number(lng), maxDist: maxDistM },
-    type: QueryTypes.SELECT,
-  });
+  `,
+    {
+      replacements: { lat: Number(lat), lng: Number(lng), maxDist: maxDistM },
+      type: QueryTypes.SELECT,
+    },
+  );
 
   // Nếu tìm thấy trunk/primary → dùng luôn
   if (rows.length > 0) {
@@ -85,8 +91,12 @@ async function findBestRoad(lat, lng, maxDistM = 100, extendedM = 300) {
   }
 
   // Nếu best match là tertiary/secondary → thử mở rộng ra extendedM
-  if (rows.length > 0 && (rows[0].highway === "tertiary" || rows[0].highway === "secondary")) {
-    const extendedRows = await sequelize.query(`
+  if (
+    rows.length > 0 &&
+    (rows[0].highway === "tertiary" || rows[0].highway === "secondary")
+  ) {
+    const extendedRows = await sequelize.query(
+      `
       SELECT
         rn.id AS road_id,
         ST_Y(ST_ClosestPoint(rn.geom, pt.geom)) AS matched_latitude,
@@ -102,16 +112,18 @@ async function findBestRoad(lat, lng, maxDistM = 100, extendedM = 300) {
         AND ST_DWithin(rn.geom::geography, pt.geom::geography, :extM)
       ORDER BY ST_Distance(rn.geom::geography, pt.geom::geography) ASC
       LIMIT 1
-    `, {
-      replacements: { lat: Number(lat), lng: Number(lng), extM: extendedM },
-      type: QueryTypes.SELECT,
-    });
+    `,
+      {
+        replacements: { lat: Number(lat), lng: Number(lng), extM: extendedM },
+        type: QueryTypes.SELECT,
+      },
+    );
 
     if (extendedRows.length > 0) {
       const r = extendedRows[0];
       console.log(
         `[roadMatcher] Extended match: local="${rows[0].road_name}" (${rows[0].highway}) ` +
-        `→ remote="${r.road_name}" (${r.highway}, ${Math.round(r.distance_to_road_m)}m)`
+          `→ remote="${r.road_name}" (${r.highway}, ${Math.round(r.distance_to_road_m)}m)`,
       );
       return {
         road_id: r.road_id,
@@ -165,7 +177,8 @@ export async function matchPointToRoad(lat, lng, { maxDistanceM = 100 } = {}) {
 
 export async function rematchToRoadId(lat, lng, roadId) {
   try {
-    const rows = await sequelize.query(`
+    const rows = await sequelize.query(
+      `
       SELECT
         rn.id AS road_id,
         ST_Y(ST_ClosestPoint(rn.geom, pt.geom)) AS matched_latitude,
@@ -179,10 +192,12 @@ export async function rematchToRoadId(lat, lng, roadId) {
       ) pt
       WHERE rn.id = :roadId
       LIMIT 1
-    `, {
-      replacements: { lat: Number(lat), lng: Number(lng), roadId },
-      type: QueryTypes.SELECT,
-    });
+    `,
+      {
+        replacements: { lat: Number(lat), lng: Number(lng), roadId },
+        type: QueryTypes.SELECT,
+      },
+    );
 
     if (rows.length === 0) return null;
     const r = rows[0];
@@ -203,10 +218,10 @@ export async function rematchToRoadId(lat, lng, roadId) {
 // ═══════════════════════════════════════════════════════════════
 // MATCH NHIỀU STOPS
 // ═══════════════════════════════════════════════════════════════
-export async function matchStops(stops, {
-  maxDistanceM = 100,
-  skipDepots = true,
-} = {}) {
+export async function matchStops(
+  stops,
+  { maxDistanceM = 100, skipDepots = true } = {},
+) {
   const hasTable = await checkTableExists();
 
   if (!hasTable) {
@@ -248,7 +263,7 @@ export async function matchStops(stops, {
         override: true,
       };
       console.log(
-        `[roadMatcher] "${s.stop_name}" → OVERRIDE "${ov.road_name}" [${ov.highway}] ${ov.distance_m}m`
+        `[roadMatcher] "${s.stop_name}" → OVERRIDE "${ov.road_name}" [${ov.highway}] ${ov.distance_m}m`,
       );
       continue;
     }
@@ -281,7 +296,7 @@ export async function matchStops(stops, {
         const match = await findBestRoad(
           item.stop.latitude,
           item.stop.longitude,
-          maxDistanceM
+          maxDistanceM,
         );
         const key = cacheKey(item.stop.latitude, item.stop.longitude);
         matchCache.set(key, match);
@@ -307,18 +322,18 @@ export async function matchStops(stops, {
   //   - Matched points cách xa bất thường (detour)
   // ═══════════════════════════════════════════════════════════════
   function normName(n) {
-    if (!n) return '';
+    if (!n) return "";
     return String(n)
       .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[đĐ]/g, 'd')
-      .replace(/[^a-z0-9]+/g, ' ')
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[đĐ]/g, "d")
+      .replace(/[^a-z0-9]+/g, " ")
       .trim();
   }
 
-  const TRUNK_PRIMARY = new Set(['trunk', 'primary']);
-  const SECONDARY_TERTIARY = new Set(['secondary', 'tertiary']);
+  const TRUNK_PRIMARY = new Set(["trunk", "primary"]);
+  const SECONDARY_TERTIARY = new Set(["secondary", "tertiary"]);
 
   for (let i = 1; i < results.length; i++) {
     const prev = results[i - 1];
@@ -331,28 +346,34 @@ export async function matchStops(stops, {
 
     // Khoảng cách gốc
     const origDist = haversine(
-      prev.original_latitude, prev.original_longitude,
-      cur.original_latitude, cur.original_longitude
+      prev.original_latitude,
+      prev.original_longitude,
+      cur.original_latitude,
+      cur.original_longitude,
     );
     // Tăng ngưỡng lên 500m cho đường lớn
-    const isTrunk = prev.highway === 'trunk' || prev.highway === 'primary';
+    const isTrunk = prev.highway === "trunk" || prev.highway === "primary";
     const maxOrig = isTrunk ? 500 : 250;
     if (origDist > maxOrig) continue;
 
     // Khoảng cách matched
     const matchedDist = haversine(
-      prev.matched_latitude, prev.matched_longitude,
-      cur.matched_latitude, cur.matched_longitude
+      prev.matched_latitude,
+      prev.matched_longitude,
+      cur.matched_latitude,
+      cur.matched_longitude,
     );
 
     // Điều kiện trigger cluster fix:
     const sameRoadName =
-      prev.road_name && cur.road_name &&
+      prev.road_name &&
+      cur.road_name &&
       normName(prev.road_name) === normName(cur.road_name);
 
     // Cùng highway type + gần nhau → có thể là 2 way của cùng physical road
     const sameHighway =
-      prev.highway && cur.highway &&
+      prev.highway &&
+      cur.highway &&
       prev.highway === cur.highway &&
       TRUNK_PRIMARY.has(prev.highway);
 
@@ -362,24 +383,31 @@ export async function matchStops(stops, {
     const shouldFix = sameRoadName || sameHighway || isDetour;
 
     if (shouldFix) {
-      const reason = sameRoadName ? 'same-name' :
-                     sameHighway ? 'same-highway' : 'detour';
+      const reason = sameRoadName
+        ? "same-name"
+        : sameHighway
+          ? "same-highway"
+          : "detour";
 
       console.log(
         `[roadMatcher] Cluster fix: "${cur.stop_name}" → cùng road với "${prev.stop_name}" ` +
-        `[${reason}] orig=${Math.round(origDist)}m matched=${Math.round(matchedDist)}m ` +
-        `(${prev.highway}/${cur.highway})`
+          `[${reason}] orig=${Math.round(origDist)}m matched=${Math.round(matchedDist)}m ` +
+          `(${prev.highway}/${cur.highway})`,
       );
 
       const rematch = await rematchToRoadId(
-        cur.original_latitude, cur.original_longitude, prev.road_id
+        cur.original_latitude,
+        cur.original_longitude,
+        prev.road_id,
       );
 
       if (rematch) {
         // Kiểm tra: sau khi rematch có quá xa không? (VD: prev.road_id đi qua rất xa cur)
         const newDist = haversine(
-          rematch.matched_latitude, rematch.matched_longitude,
-          cur.original_latitude, cur.original_longitude
+          rematch.matched_latitude,
+          rematch.matched_longitude,
+          cur.original_latitude,
+          cur.original_longitude,
         );
 
         // Chỉ accept nếu không quá xa (không > 500m)
@@ -406,7 +434,7 @@ export async function matchStops(stops, {
           });
         } else {
           console.log(
-            `[roadMatcher]   Skip — matched point quá xa (${Math.round(newDist)}m)`
+            `[roadMatcher]   Skip — matched point quá xa (${Math.round(newDist)}m)`,
           );
         }
       }

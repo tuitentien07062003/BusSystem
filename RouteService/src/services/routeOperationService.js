@@ -1,5 +1,5 @@
 import { Op } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 import RouteOperation from "../models/routeOperationModel.js";
 import RouteStatsCache from "../models/routeStatsCacheModel.js";
 import Route from "../models/routeModel.js";

@@ -1,5 +1,5 @@
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const Shape = sequelize.define(
   "Shape",
@@ -9,7 +9,11 @@ const Shape = sequelize.define(
     geom: { type: DataTypes.GEOMETRY("POINT", 4326), allowNull: false },
     shape_pt_sequence: { type: DataTypes.INTEGER, allowNull: false },
   },
-  { tableName: "shapes", timestamps: false, indexes: [{ fields: ["shape_id"] }] }
+  {
+    tableName: "shapes",
+    timestamps: false,
+    indexes: [{ fields: ["shape_id"] }],
+  },
 );
 
 export default Shape;

@@ -3,30 +3,34 @@ import dotenv from "dotenv";
 
 dotenv.config();
 
-const sequelize = new Sequelize(
-  process.env.DB_NAME || "TBusRoute",
-  process.env.DB_USER || "postgres",
-  process.env.DB_PASSWORD || "123456",
+export const sequelize = new Sequelize(
+  process.env.PGDATABASE,
+  process.env.PGUSER,
+  process.env.PGPASSWORD,
   {
-    host: process.env.DB_HOST || "localhost",
-    port: parseInt(process.env.DB_PORT) || 5432,
+    host: process.env.PGHOST,
+    port: process.env.PGPORT,
     dialect: "postgres",
     logging: false,
-    define: {
-      timestamps: false,
-      freezeTableName: true,
-    },
-    pool: {
-      max: 20,
-      min: 2,
-      acquire: 30000,
-      idle: 10000,
-    },
+    timezone: "+07:00",
     dialectOptions: {
-      // Timeout câu query: 8s (tránh treo vô hạn)
-      statement_timeout: 8000,
+      ssl: {
+        require: true,
+        rejectUnauthorized: false,
+      },
     },
-  }
+    define: { timestamps: false, freezeTableName: true },
+    pool: { max: 5, min: 0, acquire: 30000, idle: 10000 },
+  },
 );
 
-export default sequelize;
+export const connectDB = async () => {
+  try {
+    await sequelize.authenticate();
+    console.log("Kết nối Aiven PostgreSQL thành công!");
+  } catch (error) {
+    console.error("Không thể kết nối Aiven PostgreSQL:", error.message);
+    // return Promise.resolve();
+    throw error;
+  }
+};

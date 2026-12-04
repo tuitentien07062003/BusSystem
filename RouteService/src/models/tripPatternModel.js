@@ -1,5 +1,5 @@
 import { DataTypes } from "sequelize";
-import sequelize from "../config/database.js";
+import { sequelize } from "../config/database.js";
 
 const TripPattern = sequelize.define(
   "TripPattern",
@@ -11,7 +11,7 @@ const TripPattern = sequelize.define(
     trip_headsign: { type: DataTypes.STRING, allowNull: true },
     direction_id: { type: DataTypes.INTEGER, allowNull: true },
   },
-  { tableName: "trip_patterns", timestamps: false }
+  { tableName: "trip_patterns", timestamps: false },
 );
 
 export default TripPattern;

@@ -1,6 +1,9 @@
 import axios from "axios";
 
-const api = axios.create({ baseURL: "/passenger-api" });
+const api = axios.create({
+  baseURL: import.meta.env.VITE_PASSENGER_API_BASE_URL || "/passenger-api",
+  timeout: 30000,
+});
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem("admin_access_token");

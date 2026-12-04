@@ -3,11 +3,11 @@ dotenv.config();
 
 export default {
   development: {
-    username: process.env.DB_USER || "postgres",
-    password: process.env.DB_PASSWORD || "123456",
-    database: process.env.DB_NAME || "passenger_db",
-    host: process.env.DB_HOST || "localhost",
-    port: parseInt(process.env.DB_PORT) || 5432,
+    username: process.env.PGUSER,
+    password: process.env.PGPASSWORD,
+    database: process.env.PGDATABASE,
+    host: process.env.PGHOST,
+    port: parseInt(process.env.PGPORT),
     dialect: "postgres",
     logging: false,
   },
