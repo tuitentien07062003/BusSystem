@@ -6,7 +6,19 @@
   "installCommand": "npm install",
   "rewrites": [
     {
-      "source": "/((?!assets|favicon\\.ico|logo|robots\\.txt).*)",
+      "source": "/route/:path*",
+      "destination": "https://route-service-1ngu.onrender.com/tbus/:path*"
+    },
+    {
+      "source": "/fleet/:path*",
+      "destination": "https://fleet-service-ku0q.onrender.com/fleet/:path*"
+    },
+    {
+      "source": "/passenger-api/:path*",
+      "destination": "https://passenger-service-qk4x.onrender.com/passenger/:path*"
+    },
+    {
+      "source": "/((?!route|fleet|passenger-api|assets|favicon\\.ico|logo|robots\\.txt).*)",
       "destination": "/index.html"
     }
   ],

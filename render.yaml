@@ -53,7 +53,7 @@ services:
       - key: PGPASSWORD
         sync: false
       - key: ROUTE_SERVICE_URL
-        value: https://route-service.onrender.com
+        value: https://route-service-1ngu.onrender.com/tbus
       - key: TZ
         value: Asia/Ho_Chi_Minh
 
@@ -83,7 +83,7 @@ services:
       - key: PGPASSWORD
         sync: false
       - key: ROUTE_SERVICE_URL
-        value: https://route-service.onrender.com
+        value: https://route-service-1ngu.onrender.com/tbus
       - key: JWT_SECRET
         sync: false
       - key: JWT_EXPIRES_IN
