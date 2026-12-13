@@ -91,6 +91,8 @@ export function BuyTicketDialog({ isOpen, onClose, onSuccess }) {
     isStudent && isEligible ? selectedType.studentPrice : selectedType.price;
 
   const handleCreatePayment = async () => {
+    const paymentTab = window.open("", "_blank");
+
     setIsProcessing(true);
     setErrorMsg(null);
     try {
@@ -105,10 +107,18 @@ export function BuyTicketDialog({ isOpen, onClose, onSuccess }) {
       setPollCount(0);
       startedAtRef.current = Date.now();
 
-      window.open(data.checkout_url, "_blank", "noopener,noreferrer");
+      // Gán URL vào tab đã mở (tab đã được cấp phép từ trước)
+      if (paymentTab && !paymentTab.closed) {
+        paymentTab.location.href = data.checkout_url;
+      } else {
+        // Fallback: popup vẫn bị chặn (hiếm) → redirect trang hiện tại
+        window.location.href = data.checkout_url;
+        return;
+      }
 
       startPolling(data.order_code);
     } catch (err) {
+      if (paymentTab && !paymentTab.closed) paymentTab.close();
       const msg = err?.response?.data?.error || "Không tạo được thanh toán.";
       setErrorMsg(msg);
       setStep("error");
