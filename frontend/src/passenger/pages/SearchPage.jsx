@@ -230,6 +230,7 @@ export function SearchPage() {
             center={mapCenter}
             userPosition={userPos}
             stops={nearbyStops}
+            routeId
             onStopClick={(s) => {
               if (!fromStop) setFromStop(s);
               else if (!toStop) setToStop(s);

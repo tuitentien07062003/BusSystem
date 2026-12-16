@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { MapContainer, TileLayer, Marker, Popup, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { StopPopup } from "./StopPopup";
 
 const userIcon = L.divIcon({
   className: "tbus-user-marker",
@@ -35,6 +36,7 @@ export function PassengerMap({
   center = [10.7769, 106.7009],
   userPosition,
   stops = [],
+  routeId,
   onStopClick,
   height = 320,
   zoom = 14,
@@ -71,15 +73,19 @@ export function PassengerMap({
             eventHandlers={{ click: () => onStopClick?.(s) }}
           >
             <Popup>
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name}</div>
-                <div style={{ fontSize: 11, color: "#6A7A9A" }}>{s.code}</div>
-                {s.distance_m != null && (
-                  <div style={{ fontSize: 11, marginTop: 4 }}>
-                    Cách {s.distance_m}m
-                  </div>
-                )}
-              </div>
+              {routeId ? (
+                <StopPopup routeId={routeId} stopId={s.id} stopName={s.name} />
+              ) : (
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>{s.name}</div>
+                  <div style={{ fontSize: 11, color: "#6A7A9A" }}>{s.code}</div>
+                  {s.distance_m != null && (
+                    <div style={{ fontSize: 11, marginTop: 4 }}>
+                      Cách {s.distance_m}m
+                    </div>
+                  )}
+                </div>
+              )}
             </Popup>
           </Marker>
         ))}
