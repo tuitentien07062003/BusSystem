@@ -116,6 +116,10 @@ export async function tickLiveVehicles() {
       });
       if (!pattern?.shape_id) continue;
 
+      if (!v.pattern_id) {
+        await v.update({ pattern_id: pattern.id });
+      }
+
       let coords = coordsCache.get(pattern.shape_id);
       if (!coords) {
         coords = await getShapeCoords(pattern.shape_id);
@@ -130,25 +134,15 @@ export async function tickLiveVehicles() {
         METERS_PER_TICK,
       );
 
-      if (newPos.finished) {
-        await v.update({
-          latitude: newPos.lat,
-          longitude: newPos.lng,
-          bearing: newPos.bearing,
-          current_index: newPos.nextIndex,
-          segment_progress: newPos.segmentProgress,
-          updated_at: new Date(),
-        });
-      } else {
-        await v.update({
-          latitude: newPos.lat,
-          longitude: newPos.lng,
-          bearing: newPos.bearing,
-          current_index: newPos.nextIndex,
-          segment_progress: newPos.segmentProgress,
-          updated_at: new Date(),
-        });
-      }
+      await v.update({
+        latitude: newPos.lat,
+        longitude: newPos.lng,
+        bearing: newPos.bearing,
+        current_index: newPos.nextIndex,
+        segment_progress: newPos.segmentProgress,
+        status: newPos.finished ? "finished" : "running",
+        updated_at: new Date(),
+      });
     } catch (err) {
       console.error(`[LiveTracking] Lỗi xe ${v.id}:`, err.message);
     }
@@ -202,6 +196,7 @@ export async function spawnVehicle(routeId, vehicleId = null, extra = {}) {
     route_id: routeId,
     vehicle_id: vehicleId || Math.floor(Math.random() * 1000),
     assignment_id: extra.assignment_id ?? null,
+    pattern_id: pattern.id,
     latitude: initialPos.lat,
     longitude: initialPos.lng,
     bearing: initialPos.bearing,
