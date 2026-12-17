@@ -103,27 +103,6 @@ export function RouteDetailPage() {
       .finally(() => setIsLoading(false));
   }, [id]);
 
-  if (isLoading || !routeData) {
-    return (
-      <div className="p-10 text-center text-[#8A9AAA]">
-        Đang tải chi tiết tuyến...
-      </div>
-    );
-  }
-
-  const patterns = routeData.patterns || [];
-  const currentPattern = patterns[activeDir] || patterns[0];
-
-  const handleBuyTicket = () => {
-    if (!isAuthenticated) {
-      navigate("/passenger/login", {
-        state: { from: { pathname: `/passenger/tickets` } },
-      });
-    } else {
-      navigate("/passenger/tickets");
-    }
-  };
-
   const fetchEtas = useCallback(async () => {
     if (!routeData) return;
     try {
@@ -146,6 +125,27 @@ export function RouteDetailPage() {
     const timer = setInterval(fetchEtas, 30_000);
     return () => clearInterval(timer);
   }, [routeData, fetchEtas]);
+
+  if (isLoading || !routeData) {
+    return (
+      <div className="p-10 text-center text-[#8A9AAA]">
+        Đang tải chi tiết tuyến...
+      </div>
+    );
+  }
+
+  const patterns = routeData.patterns || [];
+  const currentPattern = patterns[activeDir] || patterns[0];
+
+  const handleBuyTicket = () => {
+    if (!isAuthenticated) {
+      navigate("/passenger/login", {
+        state: { from: { pathname: `/passenger/tickets` } },
+      });
+    } else {
+      navigate("/passenger/tickets");
+    }
+  };
 
   return (
     <div className="flex flex-col md:flex-row h-full md:h-screen bg-white overflow-y-auto md:overflow-hidden pb-16 md:pb-0">
