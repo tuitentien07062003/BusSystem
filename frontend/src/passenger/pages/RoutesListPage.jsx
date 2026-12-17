@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Search, Loader2, Bus, Clock, X, AlertCircle } from "lucide-react";
 import { getMapNetwork } from "../api/discoveryApi";
 import { FavoriteHeartButton } from "../components/favorites/FavoriteHeartButton";
-import { getEtaSummary } from "../api/etaApi";
+import { getEtaSummary } from "../../api/etaApi";
 
 export function RoutesListPage() {
   const navigate = useNavigate();
