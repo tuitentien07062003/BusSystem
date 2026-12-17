@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import {
   ChevronLeft,
@@ -14,6 +14,7 @@ import "leaflet/dist/leaflet.css";
 import { getRouteDetail, getRouteSchedule } from "../api/discoveryApi";
 import { useAuth } from "../hooks/useAuth";
 import { FavoriteHeartButton } from "../components/favorites/FavoriteHeartButton";
+import { getEtaForAllStops } from "../../api/etaApi";
 
 function RouteMap({ shape, stops }) {
   const mapRef = useRef(null);
@@ -87,6 +88,7 @@ export function RouteDetailPage() {
 
   const [activeDir, setActiveDir] = useState(0);
   const [activeSubTab, setActiveSubTab] = useState("stops");
+  const [etaByStopId, setEtaByStopId] = useState({});
 
   useEffect(() => {
     Promise.all([
@@ -121,6 +123,29 @@ export function RouteDetailPage() {
       navigate("/passenger/tickets");
     }
   };
+
+  const fetchEtas = useCallback(async () => {
+    if (!routeData) return;
+    try {
+      const res = await getEtaForAllStops(id, 20);
+      const map = {};
+      (res.stops || []).forEach((s) => {
+        if (s.next_vehicle) {
+          map[s.stop_id] = s.next_vehicle;
+        }
+      });
+      setEtaByStopId(map);
+    } catch (err) {
+      console.warn("ETA fetch failed:", err);
+    }
+  }, [id, routeData]);
+
+  useEffect(() => {
+    if (!routeData) return;
+    fetchEtas();
+    const timer = setInterval(fetchEtas, 30_000);
+    return () => clearInterval(timer);
+  }, [routeData, fetchEtas]);
 
   return (
     <div className="flex flex-col md:flex-row h-full md:h-screen bg-white overflow-y-auto md:overflow-hidden pb-16 md:pb-0">
@@ -197,7 +222,7 @@ export function RouteDetailPage() {
                   fromStopId && String(stop.id) === String(fromStopId);
                 const isHighlightTo =
                   toStopId && String(stop.id) === String(toStopId);
-
+                const eta = etaByStopId[stop.id];
                 return (
                   <div
                     key={stop.id}
@@ -216,11 +241,26 @@ export function RouteDetailPage() {
                       )}
                     </div>
 
-                    <div className="flex-1 pb-2">
-                      <div
-                        className={`text-sm ${isHighlightFrom || isHighlightTo ? "font-bold text-[#169BA2]" : "font-medium text-[#1A2332]"}`}
-                      >
-                        {stop.name}
+                    <div className="flex-1 pb-2 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <div
+                          className={`text-sm ${
+                            isHighlightFrom || isHighlightTo
+                              ? "font-bold text-[#169BA2]"
+                              : "font-medium text-[#1A2332]"
+                          }`}
+                        >
+                          {stop.name}
+                        </div>
+
+                        {eta && eta.eta_minutes !== null && (
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#E6F4F5] text-[#0F7075] text-xs font-semibold flex-shrink-0">
+                            🚌{" "}
+                            {eta.eta_minutes < 1
+                              ? "Sắp đến"
+                              : `${Math.round(eta.eta_minutes)}'`}
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-[#8A9AAA] font-mono mt-1">
                         {stop.arrival_offset_sec != null

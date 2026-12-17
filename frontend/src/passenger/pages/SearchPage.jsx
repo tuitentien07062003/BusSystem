@@ -230,7 +230,6 @@ export function SearchPage() {
             center={mapCenter}
             userPosition={userPos}
             stops={nearbyStops}
-            routeId
             onStopClick={(s) => {
               if (!fromStop) setFromStop(s);
               else if (!toStop) setToStop(s);
@@ -353,6 +352,15 @@ export function SearchPage() {
           )}
         </div>
       )}
+      <StopPickerDialog
+        isOpen={pickerMode !== null}
+        title={pickerMode === "from" ? "Chọn điểm đi" : "Chọn điểm đến"}
+        onClose={() => setPickerMode(null)}
+        onSelect={(stop) => {
+          if (pickerMode === "from") setFromStop(stop);
+          else if (pickerMode === "to") setToStop(stop);
+        }}
+      />
     </div>
   );
 }

@@ -26,3 +26,8 @@ export function getEtaForAllStops(routeId, limit = 5) {
   const qs = new URLSearchParams({ limit: String(limit) }).toString();
   return _fetch(`${ROUTE_PREFIX}/eta/route/${routeId}/all?${qs}`);
 }
+
+export function getEtaSummary(routeId) {
+  const qs = new URLSearchParams({ limit: "1" }).toString();
+  return _fetch(`${ROUTE_PREFIX}/eta/route/${routeId}/all?${qs}`);
+}

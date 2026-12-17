@@ -87,20 +87,24 @@ export async function etaForStop(req, res) {
 export async function etaForAllStops(req, res) {
   try {
     const { routeId } = req.params;
-    const { limit = 5 } = req.query;
+    const { limit = 1 } = req.query;
 
     const positions = await LiveVehiclePosition.findAll({
       where: { route_id: Number(routeId) },
     });
 
-    if (!positions.length) {
-      return res.json({ route_id: Number(routeId), stops: [] });
-    }
+    let stops = [];
 
-    const stops = await etaService.getRemainingStops({
-      assignmentId: positions[0].assignment_id,
-      limit: Number(limit),
-    });
+    if (positions.length > 0) {
+      stops = await etaService.getRemainingStops({
+        assignmentId: positions[0].assignment_id,
+        limit: Number(limit),
+      });
+    } else {
+      stops = await etaService.getFirstStopOfRoute({
+        routeId: Number(routeId),
+      });
+    }
 
     const enriched = [];
     for (const stop of stops) {
@@ -131,6 +135,7 @@ export async function etaForAllStops(req, res) {
 
     res.json({
       route_id: Number(routeId),
+      has_active_vehicle: positions.length > 0,
       stops: enriched,
       generated_at: new Date().toISOString(),
     });

@@ -391,3 +391,24 @@ export function invalidateCache() {
   shapeLineCache.clear();
   stopDistCache.clear();
 }
+
+export async function getFirstStopOfRoute({ routeId, direction = 0 }) {
+  const pattern = await TripPattern.findOne({
+    where: { route_id: routeId, direction_id: direction },
+  });
+  if (!pattern) return [];
+
+  const stops = await _getStopDistances(pattern.id, pattern.shape_id);
+  if (!stops || stops.length === 0) return [];
+
+  const first = stops[0];
+  return [
+    {
+      stop_id: first.stop_id,
+      stop_code: first.stop_code,
+      stop_name: first.stop_name,
+      stop_sequence: first.stop_sequence,
+      arrival_offset_seconds: first.arrival_offset_seconds,
+    },
+  ];
+}
