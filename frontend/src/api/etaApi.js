@@ -12,15 +12,15 @@ async function _fetch(path) {
 
 export function getEtaForStop(routeId, stopId) {
   const qs = new URLSearchParams({ stopId: String(stopId) }).toString();
-  return _fetch(`${BASE_URL}/eta/route/${routeId}?${qs}`);
+  return _fetch(`/eta/route/${routeId}?${qs}`);
 }
 
 export function getEtaForAllStops(routeId, limit = 5) {
   const qs = new URLSearchParams({ limit: String(limit) }).toString();
-  return _fetch(`${BASE_URL}/eta/route/${routeId}/all?${qs}`);
+  return _fetch(`/eta/route/${routeId}/all?${qs}`);
 }
 
 export function getEtaSummary(routeId) {
   const qs = new URLSearchParams({ limit: "1" }).toString();
-  return _fetch(`${BASE_URL}/eta/route/${routeId}/all?${qs}`);
+  return _fetch(`/eta/route/${routeId}/all?${qs}`);
 }
