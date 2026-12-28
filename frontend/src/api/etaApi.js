@@ -1,5 +1,4 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || "";
-const ROUTE_PREFIX = "/route";
 
 async function _fetch(path) {
   const res = await fetch(`${BASE_URL}${path}`);
@@ -13,15 +12,15 @@ async function _fetch(path) {
 
 export function getEtaForStop(routeId, stopId) {
   const qs = new URLSearchParams({ stopId: String(stopId) }).toString();
-  return _fetch(`${ROUTE_PREFIX}/eta/route/${routeId}?${qs}`);
+  return _fetch(`${BASE_URL}/eta/route/${routeId}?${qs}`);
 }
 
 export function getEtaForAllStops(routeId, limit = 5) {
   const qs = new URLSearchParams({ limit: String(limit) }).toString();
-  return _fetch(`${ROUTE_PREFIX}/eta/route/${routeId}/all?${qs}`);
+  return _fetch(`${BASE_URL}/eta/route/${routeId}/all?${qs}`);
 }
 
 export function getEtaSummary(routeId) {
   const qs = new URLSearchParams({ limit: "1" }).toString();
-  return _fetch(`${ROUTE_PREFIX}/eta/route/${routeId}/all?${qs}`);
+  return _fetch(`${BASE_URL}/eta/route/${routeId}/all?${qs}`);
 }
