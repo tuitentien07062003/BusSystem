@@ -4,7 +4,7 @@ import * as routeClient from "../utils/routeServiceClient.js";
 
 const running = new Map();
 
-function timeToMinutes(hhmm) {
+export function timeToMinutes(hhmm) {
   const [h, m] = String(hhmm).split(":").map(Number);
   return h * 60 + m;
 }
@@ -20,24 +20,65 @@ function todayVN() {
   return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
 }
 
+export function isShiftExpired(nowMin, endMin) {
+  return nowMin >= endMin;
+}
+
+async function stopAssignmentAndLive(a, liveId = null) {
+  let idToStop = liveId;
+
+  if (!idToStop) {
+    try {
+      const live = await routeClient.findLiveByAssignment(a.id);
+      if (live?.id) idToStop = live.id;
+    } catch (err) {
+      console.warn(
+        `[autoTrack] Không tìm thấy live cho assignment ${a.id}:`,
+        err.message,
+      );
+    }
+  }
+
+  if (idToStop) {
+    try {
+      await routeClient.stopLiveVehicle(idToStop);
+    } catch (err) {
+      console.error(`[autoTrack] Stop lỗi assignment ${a.id}:`, err.message);
+    }
+  }
+  running.delete(a.id);
+
+  if (a.status !== "completed") {
+    await a.update({ status: "completed" });
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════
-// SPAWN / STOP — gọi mỗi 1 phút
+// SPAWN / STOP — mỗi 1 phút
 // ═══════════════════════════════════════════════════════════════
 export async function runSpawnStopTick() {
   const today = todayVN();
   const nowMin = nowMinutesVN();
 
-  const toSpawn = await DutyAssignment.findAll({
+  const assignments = await DutyAssignment.findAll({
     where: {
       date: today,
       status: { [Op.in]: ["scheduled", "in_progress"] },
     },
   });
 
-  for (const a of toSpawn) {
+  for (const a of assignments) {
     const startMin = timeToMinutes(a.start_time);
     const endMin = timeToMinutes(a.end_time);
 
+    // End_time là hard limit: luôn hoàn tất và dừng xe khi hết ca
+    if (isShiftExpired(nowMin, endMin)) {
+      const liveId = running.get(a.id) ?? null;
+      await stopAssignmentAndLive(a, liveId);
+      continue;
+    }
+
+    // Trong khung giờ ca -> spawn nếu chưa chạy
     if (nowMin >= startMin && nowMin < endMin) {
       if (!running.has(a.id)) {
         try {
@@ -46,6 +87,7 @@ export async function runSpawnStopTick() {
             vehicle_id: a.vehicle_id,
             assignment_id: a.id,
             start_time: a.start_time,
+            end_time: a.end_time,
           });
           if (spawned) {
             running.set(a.id, spawned.id);
@@ -64,35 +106,34 @@ export async function runSpawnStopTick() {
         }
       }
     }
-
-    if (nowMin >= endMin && running.has(a.id)) {
-      const liveId = running.get(a.id);
-      running.delete(a.id);
-      await a.update({ status: "completed" });
-
-      if (liveId) {
-        try {
-          await routeClient.stopLiveVehicle(liveId);
-          console.log(`[autoTrack] Stop assignment ${a.id}`);
-        } catch (err) {
-          console.error(
-            `[autoTrack] Stop lỗi assignment ${a.id}:`,
-            err.message,
-          );
-        }
-      } else {
-        console.log(
-          `[autoTrack] Complete assignment ${a.id} (không có live id)`,
-        );
-      }
-    }
   }
 }
 
 // ═══════════════════════════════════════════════════════════════
-// MOVE — gọi mỗi 10 giây
+// MOVE — mỗi 10 giây
 // ═══════════════════════════════════════════════════════════════
 export async function runMoveTick() {
+  const today = todayVN();
+  const nowMin = nowMinutesVN();
+
+  // Trước khi tick, chặn cứng các assignment đã quá end_time (kể cả khi đang layover)
+  try {
+    const active = await DutyAssignment.findAll({
+      where: {
+        date: today,
+        status: { [Op.in]: ["scheduled", "in_progress"] },
+      },
+    });
+    for (const a of active) {
+      if (isShiftExpired(nowMin, timeToMinutes(a.end_time))) {
+        const liveId = running.get(a.id) ?? null;
+        await stopAssignmentAndLive(a, liveId);
+      }
+    }
+  } catch (err) {
+    console.error("[autoTrack] Lỗi dọn assignment hết ca:", err.message);
+  }
+
   if (running.size === 0) return;
 
   try {
@@ -103,7 +144,7 @@ export async function runMoveTick() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// RECOVER — gọi lúc khởi động
+// RECOVER — lúc khởi động
 // ═══════════════════════════════════════════════════════════════
 export async function recoverRunningState() {
   const today = todayVN();
@@ -115,19 +156,28 @@ export async function recoverRunningState() {
 
   for (const a of active) {
     const endMin = timeToMinutes(a.end_time);
+
     if (nowMin < endMin) {
       try {
         const live = await routeClient.findLiveByAssignment(a.id);
-        running.set(a.id, live?.id ?? null);
-        console.log(
-          `[autoTrack] Recover assignment ${a.id} → live ${live?.id ?? "null"}`,
-        );
+        if (live?.id) {
+          running.set(a.id, live.id);
+          console.log(
+            `[autoTrack] Recover assignment ${a.id} → live ${live.id}`,
+          );
+        } else {
+          // Không có live trong DB -> không đưa vào map để cron spawn lại
+          running.delete(a.id);
+          console.warn(
+            `[autoTrack] Assignment ${a.id} in_progress nhưng chưa có live vehicle`,
+          );
+        }
       } catch (err) {
-        running.set(a.id, null);
+        running.delete(a.id);
         console.warn(`[autoTrack] Recover ${a.id} lỗi:`, err.message);
       }
     } else {
-      await a.update({ status: "completed" });
+      await stopAssignmentAndLive(a, running.get(a.id) ?? null);
     }
   }
 }

@@ -180,3 +180,17 @@ export async function stopLiveVehicle(id) {
     { headers: { "Content-Type": "application/json" } },
   );
 }
+
+export async function findLiveByAssignment(assignmentId) {
+  try {
+    const res = await fetch(
+      `${ROUTE_SERVICE_URL}/live/by-assignment/${assignmentId}`,
+    );
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json?.data ?? null;
+  } catch (err) {
+    console.warn(`[routeServiceClient.findLiveByAssignment] ${err.message}`);
+    return null;
+  }
+}
