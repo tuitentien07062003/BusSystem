@@ -174,10 +174,12 @@ function RouteMapTab({ shape, stops, isLoading }) {
       attributionControl: false,
     }).setView([10.82, 106.74], 13);
 
-    L.tileLayer(
-      "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-      { subdomains: "abcd", maxZoom: 19 },
-    ).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      className: "route-preview-basemap",
+    }).addTo(map);
 
     const routeLayer = L.geoJSON(shape, {
       style: { color: "#169BA2", weight: 5, opacity: 0.85 },

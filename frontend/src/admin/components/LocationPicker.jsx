@@ -1,5 +1,5 @@
-import { useEffect, useRef } from 'react';
-import L from 'leaflet';
+import { useEffect, useRef } from "react";
+import L from "leaflet";
 
 // Bản đồ nhỏ cho phép chọn vị trí bằng click hoặc kéo marker
 export function LocationPicker({ latitude, longitude, onChange }) {
@@ -23,19 +23,21 @@ export function LocationPicker({ latitude, longitude, onChange }) {
       attributionControl: false,
     }).setView([lat, lng], 15);
 
-    L.tileLayer(
-      'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-      { subdomains: 'abcd', maxZoom: 19 }
-    ).addTo(map);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      maxZoom: 19,
+      className: "route-preview-basemap",
+    }).addTo(map);
 
     const marker = L.marker([lat, lng], { draggable: true }).addTo(map);
 
-    marker.on('dragend', () => {
+    marker.on("dragend", () => {
       const { lat: newLat, lng: newLng } = marker.getLatLng();
       onChangeRef.current?.(newLat, newLng);
     });
 
-    map.on('click', (e) => {
+    map.on("click", (e) => {
       const { lat: newLat, lng: newLng } = e.latlng;
       marker.setLatLng([newLat, newLng]);
       onChangeRef.current?.(newLat, newLng);
@@ -59,7 +61,8 @@ export function LocationPicker({ latitude, longitude, onChange }) {
     if (Number.isNaN(lat) || Number.isNaN(lng)) return;
 
     const cur = markerRef.current.getLatLng();
-    if (Math.abs(cur.lat - lat) < 1e-7 && Math.abs(cur.lng - lng) < 1e-7) return;
+    if (Math.abs(cur.lat - lat) < 1e-7 && Math.abs(cur.lng - lng) < 1e-7)
+      return;
 
     markerRef.current.setLatLng([lat, lng]);
     mapRef.current.setView([lat, lng], mapRef.current.getZoom());
